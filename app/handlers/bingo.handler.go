@@ -78,9 +78,9 @@ func (bh *BingoHandler) handleCreateBingo(c echo.Context) error {
 		return errors.New("invalid type for key 'ISAUTHENTICATED'")
 	}
 
-	isManagement, ok := c.Get(mgmnt_key).(bool)
-	if !ok {
-		return fmt.Errorf("Invalid type for key '" + mgmnt_key + "'")
+	isManagement, _ := c.Get(mgmnt_key).(bool)
+	if !isManagement {
+		return echo.NewHTTPError(http.StatusForbidden, "management only")
 	}
 
 	tzone, _ := c.Get(tzone_key).(string)
@@ -329,8 +329,7 @@ func (bh *BingoHandler) removeBingoParticipation(c echo.Context) error {
 	}
 	isManagement, ok := c.Get(mgmnt_key).(bool)
 	if !ok || !isManagement {
-		log.Fatalf("Needs to be management!!")
-		return errors.New("needs to be management")
+		return echo.NewHTTPError(http.StatusForbidden, "management only")
 	}
 
 	err = bh.BingoService.RemoveParticipation(pId, bingoId)
