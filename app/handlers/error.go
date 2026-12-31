@@ -25,6 +25,9 @@ func CustomHTTPErrorHandler(err error, c echo.Context) {
 		errorPage = errors.Error404
 	case 500:
 		errorPage = errors.Error500
+	default:
+		c.String(code, http.StatusText(code))
+		return
 	}
 
 	isAuthenticated, _ := c.Get("ISAUTHENTICATED").(bool)

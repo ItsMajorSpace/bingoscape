@@ -3,11 +3,9 @@ package util
 import (
 	"fmt"
 	"io"
-	"log"
 	"mime/multipart"
 	"net/http"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 )
@@ -16,38 +14,34 @@ func StaticPath(imgPath string) string {
 	return strings.Replace(imgPath, os.Getenv("IMAGE_PATH"), "/img", -1)
 }
 
-func ValidateImageFile(file *multipart.FileHeader) error {
+// ImageExtension checks that the upload is a JPEG or PNG and returns the file
+// extension matching its content. The client's filename is never trusted,
+// because the extension decides the Content-Type the file is later served with.
+func ImageExtension(file *multipart.FileHeader) (string, error) {
 	src, err := file.Open()
 	if err != nil {
-		return fmt.Errorf("unable to open file: %v", err)
+		return "", fmt.Errorf("unable to open file: %w", err)
 	}
 	defer src.Close()
 
 	buffer := make([]byte, 512)
-	_, err = src.Read(buffer)
+	n, err := src.Read(buffer)
 	if err != nil {
-		return fmt.Errorf("unable to read file: %v", err)
+		return "", fmt.Errorf("unable to read file: %w", err)
 	}
 
-	contentType := http.DetectContentType(buffer)
-	if contentType != "image/jpeg" && contentType != "image/png" {
-		return fmt.Errorf("invalid file type: %s. Only JPEG and PNG images are allowed", contentType)
+	switch contentType := http.DetectContentType(buffer[:n]); contentType {
+	case "image/jpeg":
+		return ".jpg", nil
+	case "image/png":
+		return ".png", nil
+	default:
+		return "", fmt.Errorf("invalid file type: %s. Only JPEG and PNG images are allowed", contentType)
 	}
-
-	// Reset the read pointer to the beginning of the file
-	if _, err := src.Seek(0, 0); err != nil {
-		return fmt.Errorf("unable to reset file pointer: %v", err)
-	}
-
-	log.Printf("##################################################\n")
-	log.Printf("# validated file!                                #\n")
-	log.Printf("##################################################\n")
-
-	return nil
 }
 
 func SaveFile(file *multipart.FileHeader) (string, error) {
-	err := ValidateImageFile(file)
+	ext, err := ImageExtension(file)
 	if err != nil {
 		return "", err
 	}
@@ -60,7 +54,7 @@ func SaveFile(file *multipart.FileHeader) (string, error) {
 	defer src.Close()
 
 	p := filepath.Join(os.Getenv("IMAGE_PATH"), "tiles")
-	dst, err := os.CreateTemp(p, fmt.Sprintf("bingoscape-*%s", path.Ext(file.Filename)))
+	dst, err := os.CreateTemp(p, "bingoscape-*"+ext)
 
 	if err != nil {
 		return "", err

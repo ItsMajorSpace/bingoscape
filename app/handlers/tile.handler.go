@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -233,7 +232,7 @@ func (th *TileHandler) handleDeleteSubmission(c echo.Context) error {
 		return c.Redirect(http.StatusSeeOther, fmt.Sprintf("/tiles/%d", tileId))
 	}
 
-	t, err := th.TileService.LoadTile(int(tileId))
+	t, err := th.TileService.LoadTile(int(s.TileID))
 	if err != nil {
 		return echo.ErrInternalServerError
 	}
@@ -381,7 +380,7 @@ func (th *TileHandler) handleTileSubmission(c echo.Context) error {
 		files := form.File["files"]
 		filePaths := []string{}
 		for _, file := range files {
-			err = util.ValidateImageFile(file)
+			ext, err := util.ImageExtension(file)
 			if err != nil {
 				setFlashmessages(c, "error", "Can only upload images!")
 				c.Set("ISERROR", true)
@@ -396,7 +395,7 @@ func (th *TileHandler) handleTileSubmission(c echo.Context) error {
 			// Destination
 
 			p := filepath.Join(os.Getenv("IMAGE_PATH"), "submissions")
-			dst, err := os.CreateTemp(p, fmt.Sprintf("bingoscape-*%s", path.Ext(file.Filename)))
+			dst, err := os.CreateTemp(p, "bingoscape-*"+ext)
 
 			log.Printf("Copying file to %s", dst.Name())
 			if err != nil {
@@ -520,6 +519,10 @@ func (th *TileHandler) handleTile(c echo.Context) error {
 	c.Set("ISERROR", false)
 
 	if c.Request().Method == "PUT" {
+		if !isManagement {
+			return echo.NewHTTPError(http.StatusForbidden, "management only")
+		}
+
 		var primaryImage, secondaryImage string
 		t := db.UpdateTileParams{
 			ID: int32(tileId),
